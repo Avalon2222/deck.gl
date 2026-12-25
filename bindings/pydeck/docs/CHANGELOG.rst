@@ -36,7 +36,7 @@ Releases and associated GitHub PRs for pydeck are documented here.
   instead of ``pydeck/extensionRequires`` (#10948)
 - Serialize NumPy arrays and scalars as JSON lists and numbers instead of strings, writing NaN/Infinity from
   NumPy values (including ``np.float64``) as ``null`` and keeping ``datetime64``/``timedelta64`` values as
-  strings; plain Python floats are unchanged (#6850)
+  strings, also inside structured arrays; plain Python floats are unchanged (#6850)
 
 0.9.3 - Jul 2026
 ^^^^^^^^^^^^^^^^^^^

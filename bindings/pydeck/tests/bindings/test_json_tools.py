@@ -133,3 +133,39 @@ def test_serialize_numpy_object_array_with_datetimes():
     values = np.array([np.timedelta64(90, "s"), np.datetime64("2026-01-02"), 1], dtype=object)
     actual = json.loads(serialize({"values": values}))
     assert actual == {"values": ["90 seconds", "2026-01-02", 1]}
+
+
+def test_serialize_numpy_structured_array_with_datetimes():
+    dtype = [("a", "i4"), ("t", "datetime64[ns]"), ("d", "timedelta64[s]"), ("x", "f8")]
+    records = np.array([(1, "2020-01-01", 90, 0.5), (2, "NaT", 5, np.nan)], dtype=dtype)
+    first = [1, "2020-01-01T00:00:00.000000000", "90 seconds", 0.5]
+    second = [2, "NaT", "5 seconds", None]
+    actual = json.loads(
+        serialize(
+            {
+                "array": records,
+                "record": records[0],
+                "zero_dim": np.array(records[0]),
+                "matrix": records.reshape(2, 1),
+                "empty": records[:0],
+                "recarray": records.view(np.recarray),
+            }
+        ),
+        parse_constant=lambda c: pytest.fail(f"invalid JSON constant {c}"),
+    )
+    assert actual == {
+        "array": [first, second],
+        "record": first,
+        "zero_dim": first,
+        "matrix": [[first], [second]],
+        "empty": [],
+        "recarray": [first, second],
+    }
+
+
+def test_serialize_numpy_nested_structured_array():
+    dtype = [("span", [("start", "datetime64[ns]")]), ("days", "datetime64[ns]", (2,)), ("tag", "O")]
+    records = np.array([(("2020-01-01",), ["2020-01-02", "2020-01-03"], None)], dtype=dtype)
+    midnight = "T00:00:00.000000000"
+    expected = [["2020-01-01" + midnight], ["2020-01-02" + midnight, "2020-01-03" + midnight], None]
+    assert json.loads(serialize({"array": records, "record": records[0]})) == {"array": [expected], "record": expected}

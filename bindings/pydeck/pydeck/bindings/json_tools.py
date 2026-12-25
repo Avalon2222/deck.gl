@@ -100,11 +100,31 @@ def _clean_json_value(value):
     return value
 
 
+def _structured_to_json_value(o):
+    """Turn a structured array or one of its records into lists of field values
+
+    Each field is converted on its own, so date fields stay strings. ``tolist()`` on the whole
+    array would turn ``datetime64[ns]`` fields into integers.
+    """
+    if isinstance(o, np.ndarray) and o.ndim == 0:
+        o = o[()]
+    if isinstance(o, np.ndarray) and o.ndim > 1:
+        return [_structured_to_json_value(row) for row in o]
+    fields = [o[name] for name in o.dtype.names]
+    values = [
+        _numpy_to_json_value(field) if isinstance(field, (np.ndarray, np.generic)) else _clean_json_value(field)
+        for field in fields
+    ]
+    return [list(row) for row in zip(*values)] if isinstance(o, np.ndarray) else values
+
+
 def _numpy_to_json_value(o):
     """Turn a NumPy array or scalar into plain JSON-friendly Python values"""
     # Keep dates and durations as strings, like before NumPy values were converted
     if o.dtype.kind in "mM":
         return o.astype(str).tolist() if isinstance(o, np.ndarray) else str(o)
+    if o.dtype.names:
+        return _structured_to_json_value(o)
     return _clean_json_value(o.tolist())
 
 
